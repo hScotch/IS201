@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Breakout</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(135deg, #0f172a, #1e293b);
+  color: #f8fafc;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.game-shell {
+  width: 100%;
+  max-width: 760px;
+  background: rgba(15, 23, 42, 0.95);
+  border-radius: 18px;
+  padding: 20px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+h1 { color: #38bdf8; margin: 0; }
+
+.stats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stat {
+  background: #0f172a;
+  padding: 10px 14px;
+  border-radius: 12px;
+  text-align: center;
+  min-width: 100px;
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.high-score {
+  color: gold;
+}
+
+canvas {
+  background: #020617;
+  display: block;
+  margin: auto;
+  border-radius: 12px;
+}
+
+button {
+  margin-top: 10px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: none;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.btn-primary { background: #38bdf8; }
+.btn-secondary { background: #334155; color: white; }
+
+.message {
+  text-align: center;
+  margin-top: 10px;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+<div class="game-shell">
+
+<div class="topbar">
+  <h1>Mini Breakout</h1>
+
+  <div class="stats">
+    <div class="stat">
+      <div>Score</div>
+      <div class="stat-value" id="score">0</div>
+    </div>
+
+    <div class="stat">
+      <div>🏆 High Score</div>
+      <div class="stat-value high-score" id="highScore">0</div>
+    </div>
+
+    <div class="stat">
+      <div>Lives</div>
+      <div class="stat-value" id="lives">3</div>
+    </div>
+  </div>
+</div>
+
+<canvas id="gameCanvas" width="700" height="500"></canvas>
+
+<div style="text-align:center;">
+  <button class="btn-primary" onclick="startGame()">Start</button>
+  <button class="btn-secondary" onclick="resetGame()">Restart</button>
+</div>
+
+<div class="message" id="message">Press Start → Space to launch</div>
+
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let score = 0;
+let lives = 3;
+let gameRunning = false;
+
+let highScore = localStorage.getItem("breakoutHighScore") || 0;
+
+document.getElementById("highScore").textContent = highScore;
+
+const paddle = {
+  x: canvas.width / 2 - 60,
+  y: canvas.height - 20,
+  width: 120,
+  height: 10,
+  dx: 0
+};
+
+const ball = {
+  x: canvas.width / 2,
+  y: canvas.height - 40,
+  radius: 8,
+  dx: 4,
+  dy: -4,
+  launched: false
+};
+
+let bricks = [];
+const rows = 5;
+const cols = 9;
+
+function createBricks() {
+  bricks = [];
+  for (let r = 0; r < rows; r++) {
+    bricks[r] = [];
+    for (let c = 0; c < cols; c++) {
+      bricks[r][c] = {
+        x: 60 + c * 70,
+        y: 40 + r * 30,
+        status: 1
+      };
+    }
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Paddle
+  ctx.fillStyle = "#ff4da6";
+  ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
+
+  // Ball
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+  ctx.fillStyle = "#facc15";
+  ctx.fill();
+
+  // Bricks
+  bricks.forEach(row => {
+    row.forEach(brick => {
+      if (brick.status) {
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(brick.x, brick.y, 60, 20);
+      }
+    });
+  });
+}
+
+function update() {
+  if (!gameRunning) return;
+
+  if (!ball.launched) {
+    ball.x = paddle.x + paddle.width / 2;
+    return;
+  }
+
+  ball.x += ball.dx;
+  ball.y += ball.dy;
+
+  // Walls
+  if (ball.x < 0 || ball.x > canvas.width) ball.dx *= -1;
+  if (ball.y < 0) ball.dy *= -1;
+
+  // Paddle
+  if (
+    ball.y + ball.radius >= paddle.y &&
+    ball.x > paddle.x &&
+    ball.x < paddle.x + paddle.width
+  ) {
+    ball.dy *= -1;
+  }
+
+  // Bricks
+  bricks.forEach(row => {
+    row.forEach(brick => {
+      if (brick.status &&
+          ball.x > brick.x &&
+          ball.x < brick.x + 60 &&
+          ball.y > brick.y &&
+          ball.y < brick.y + 20) {
+
+        brick.status = 0;
+        ball.dy *= -1;
+        score += 10;
+
+        document.getElementById("score").textContent = score;
+
+        // ⭐ Update high score
+        if (score > highScore) {
+          highScore = score;
+          localStorage.setItem("breakoutHighScore", highScore);
+          document.getElementById("highScore").textContent = highScore;
+        }
+      }
+    });
+  });
+
+  // Missed ball
+  if (ball.y > canvas.height) {
+    lives--;
+    document.getElementById("lives").textContent = lives;
+
+    if (lives <= 0) {
+      gameRunning = false;
+      document.getElementById("message").textContent = "Game Over!";
+    } else {
+      ball.launched = false;
+      ball.y = canvas.height - 40;
+    }
+  }
+
+  paddle.x += paddle.dx;
+
+  requestAnimationFrame(loop);
+}
+
+function loop() {
+  draw();
+  update();
+}
+
+function startGame() {
+  gameRunning = true;
+  document.getElementById("message").textContent = "Press Space to launch";
+  loop();
+}
+
+function resetGame() {
+  score = 0;
+  lives = 3;
+  document.getElementById("score").textContent = score;
+  document.getElementById("lives").textContent = lives;
+  createBricks();
+  ball.launched = false;
+  ball.y = canvas.height - 40;
+  document.getElementById("message").textContent = "Restarted!";
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") paddle.dx = 6;
+  if (e.key === "ArrowLeft") paddle.dx = -6;
+  if (e.code === "Space") ball.launched = true;
+});
+
+document.addEventListener("keyup", () => paddle.dx = 0);
+
+createBricks();
+draw();
+</script>
+
+</body>
+</html>
